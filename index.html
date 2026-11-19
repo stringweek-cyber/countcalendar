@@ -57,6 +57,7 @@ header h1 span{color:var(--sub);font-weight:500}
 .chip.pay{background:var(--red-soft)!important;color:var(--red)}
 .chip.pay.done{background:var(--green-soft)!important;color:var(--green)}
 .chip b{font-weight:800}
+.chip .pst{display:block;font-size:9.5px;font-weight:700;line-height:1.35;padding-bottom:1px}
 .chip.memo{background:transparent;font-weight:500;border-left:2px solid var(--c);border-radius:0 4px 4px 0;padding-left:3px}
 .more{font-size:10px;color:var(--sub);padding:0 4px}
 
@@ -299,7 +300,7 @@ function renderCal(){
     let chips='';
     list.slice(0,3).forEach(({it,s})=>{
       const pc=s.pay?(s.paid?' pay done':' pay'):'';
-      chips+=`<div class="chip${pc}" style="--c:${it.color}"><b>${s.pay?'₩':''}${s.no}</b> ${esc(it.name)}</div>`;
+      chips+=`<div class="chip${pc}" style="--c:${it.color}"><b>${s.no}</b> ${esc(it.name)}${s.pay?`<span class="pst">${s.paid?'✓ 입금완료':'₩ 입금 전'}</span>`:''}</div>`;
     });
     const ml=memosOn(d);
     const room=Math.max(0,3-list.length);
