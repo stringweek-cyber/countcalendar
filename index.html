@@ -24,6 +24,11 @@ header h1{font-size:19px;font-weight:700;letter-spacing:-.5px}
 header h1 span{color:var(--sub);font-weight:500}
 .icon-btn{height:32px;padding:0 13px;border-radius:16px;background:var(--card);box-shadow:var(--shadow);font-size:13px;font-weight:600}
 
+#filter:empty{display:none}
+#filter{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;padding:2px 2px 4px;scrollbar-width:none}
+#filter::-webkit-scrollbar{display:none}
+.fpick{flex:none;height:32px;padding:0 14px;border-radius:16px;font-size:13px;font-weight:600;background:var(--card);color:var(--c);box-shadow:var(--shadow)}
+.fpick.on{background:var(--c);color:#fff}
 #alerts:empty{display:none}
 #alerts{margin-bottom:12px;display:flex;flex-direction:column;gap:6px}
 .alert{padding:11px 14px;border-radius:12px;font-size:13.5px;display:flex;gap:10px;align-items:baseline;line-height:1.5;background:var(--card);box-shadow:var(--shadow)}
@@ -131,6 +136,7 @@ header h1 span{color:var(--sub);font-weight:500}
     <button class="icon-btn" id="todayBtn" title="오늘">오늘</button>
   </header>
 
+  <div id="filter"></div>
   <div id="alerts"></div>
 
   <section class="cal">
@@ -169,6 +175,9 @@ const WD=['일','월','화','수','목','금','토'];
 let db=load();
 const now=new Date();
 let view={y:now.getFullYear(),m:now.getMonth()};
+/* 과목 골라 보기 (화면 표시만 바뀜, 저장 안 함) */
+let filt=null;
+const shown=()=>{if(filt&&!item(filt))filt=null;return db.items.filter(it=>!filt||it.id===filt);};
 
 function load(){
   try{
@@ -197,7 +206,7 @@ const sessOf=id=>db.sessions.filter(s=>s.iid===id).sort(byDate);
 const startNo=it=>Math.max(1,parseInt(it.start)||1);
 const cycleOf=it=>Math.max(0,parseInt(it.cycle)||0);
 /* 메모 (회차 계산과 무관) */
-const memosOn=d=>db.memos.filter(m=>m.date===d&&item(m.iid)).sort((a,b)=>(a.at||0)-(b.at||0));
+const memosOn=d=>db.memos.filter(m=>m.date===d&&item(m.iid)&&(!filt||m.iid===filt)).sort((a,b)=>(a.at||0)-(b.at||0));
 
 /* N회차가 수업료 내는 회차인지 */
 function isPayNo(it,n){
@@ -245,12 +254,21 @@ function info(it){
 }
 
 /* ===== 렌더 ===== */
-function render(){renderAlerts();renderCal();renderList();}
+function render(){renderFilter();renderAlerts();renderCal();renderList();}
+
+function renderFilter(){
+  const el=document.getElementById('filter');
+  if(db.items.length<2){filt=null;el.innerHTML='';return;}
+  shown();
+  el.innerHTML=`<button class="fpick${!filt?' on':''}" data-f="" style="--c:var(--ink)">전체</button>`+
+    db.items.map(it=>`<button class="fpick${it.id===filt?' on':''}" data-f="${it.id}" style="--c:${it.color}">${esc(it.name)}</button>`).join('');
+  el.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filt=b.dataset.f||null;render();});
+}
 
 function renderAlerts(){
   const el=document.getElementById('alerts');
   const red=[],orange=[];
-  db.items.forEach(it=>{
+  shown().forEach(it=>{
     const f=info(it);
     f.unpaid.forEach(s=>red.push(`${it.name} ${s.no}회차(${fmt(s.date)})`));
     if(f.remain===1)orange.push(`${it.name} 다음 수업(${f.nextPay}회차)`);
@@ -269,7 +287,7 @@ function renderCal(){
   for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);days.push(ymd(d));}
   const T=todayStr();
   const ev={};
-  db.items.forEach(it=>numbered(it).forEach(s=>{(ev[s.date]=ev[s.date]||[]).push({it,s});}));
+  shown().forEach(it=>numbered(it).forEach(s=>{(ev[s.date]=ev[s.date]||[]).push({it,s});}));
   let h='';
   days.forEach(d=>{
     const dt=parse(d);
@@ -303,7 +321,7 @@ function renderList(){
     el.innerHTML=`<div class="empty">먼저 ‘+ 수업 등록’에서 수학과외, 영어과외처럼<br>기록할 수업을 등록하세요.<br>그다음 달력 날짜를 눌러 수업을 고르면 회차가 자동으로 붙어요.</div>`;
     return;
   }
-  el.innerHTML=db.items.map(it=>{
+  el.innerHTML=shown().map(it=>{
     const f=info(it);
     let st='',cls='';
     if(f.unpaid.length){
@@ -351,7 +369,7 @@ function drawDay(){
   const d=curDay;
   const sh=document.getElementById('sheet');
   let ents='';
-  db.items.forEach(it=>numbered(it).filter(s=>s.date===d).forEach(s=>{
+  shown().forEach(it=>numbered(it).filter(s=>s.date===d).forEach(s=>{
     ents+=`<div class="ent"><span class="dot" style="background:${it.color}"></span>
       <div class="tx"><b>${esc(it.name)}</b> ${s.no}회</div>
       ${s.pay?`<button class="pt${s.paid?' done':''}" data-paid="${s.id}">${s.paid?'수업료 냄 ✓':'수업료 안 냄 (누르면 냄)'}</button>`:''}
@@ -367,13 +385,13 @@ function drawDay(){
   if(!db.items.length){
     add=`<div class="empty">등록된 수업이 없어요.</div><div class="btns"><button class="btn" id="goAdd">+ 수업 등록</button></div>`;
   }else{
-    add=`<div class="lbl">눌러서 수업 추가</div><div class="addgrid">${db.items.map(it=>{
+    add=`<div class="lbl">눌러서 수업 추가</div><div class="addgrid">${shown().map(it=>{
       const no=noIfAdded(it,d);
       return `<button class="addbtn" data-add="${it.id}" style="--c:${it.color}"><span style="display:flex;align-items:center;gap:7px"><i style="width:8px;height:8px;border-radius:50%;background:${it.color};flex:none"></i>${esc(it.name)}</span><small>${no}회${isPayNo(it,no)?' · 수업료 내는 날':''}</small></button>`;
     }).join('')}</div>`;
-    if(!item(memoIid))memoIid=db.items[0].id;
+    if(!shown().some(x=>x.id===memoIid))memoIid=shown()[0].id;
     add+=`<div class="lbl">메모 추가 <small>(회차에 포함되지 않아요)</small></div>
-      <div class="chips">${db.items.map(it=>`<button class="mpick${it.id===memoIid?' on':''}" data-mi="${it.id}" style="--c:${it.color}">${esc(it.name)}</button>`).join('')}</div>
+      <div class="chips">${shown().map(it=>`<button class="mpick${it.id===memoIid?' on':''}" data-mi="${it.id}" style="--c:${it.color}">${esc(it.name)}</button>`).join('')}</div>
       <div class="row" style="margin-top:8px"><input class="inp" id="mText" placeholder="예: 숙제 확인, 보강 예정" maxlength="40"><button class="btn" id="mAdd" style="flex:none;height:44px">추가</button></div>`;
   }
   sh.innerHTML=`<h3>${fmtLong(d)}<button id="cls">×</button></h3>
