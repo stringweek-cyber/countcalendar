@@ -204,9 +204,16 @@ function isPayNo(it,n){
   const c=cycleOf(it);if(!c)return false;
   return it.payAt==='first'?(n-1)%c===0:n%c===0;
 }
+/* 주기마다 1회로 다시 시작하는 옵션 */
+const rotOf=it=>!!it.rotate&&cycleOf(it)>0;
+const rotNo=(it,raw)=>((raw-1)%cycleOf(it))+1;   // 누적 회차 → 주기 안 회차(1~주기)
 /* 회차 번호를 붙인 기록 목록 — 수업료를 내면(냄 ✓) 다시 1회부터 */
 function numbered(it){
   const c=cycleOf(it),first=it.payAt==='first';
+  if(rotOf(it)){   // 로테이션: 납부 여부와 상관없이 주기마다 1회로
+    let raw=startNo(it)-1;
+    return sessOf(it.id).map(s=>{raw++;const no=rotNo(it,raw);return{...s,no,raw,pay:isPayNo(it,no)};});
+  }
   let n=startNo(it)-1;
   return sessOf(it.id).map(s=>{
     if(c&&first&&s.paid&&isPayNo(it,n+1))n=0;   // 첫 회차 방식: 낸 날이 1회
@@ -219,6 +226,7 @@ function numbered(it){
 /* 날짜 d에 추가하면 몇 회차가 되는지 (같은 날 기록 뒤에 붙음) */
 function noIfAdded(it,d){
   const list=numbered(it).filter(s=>s.date<=d);
+  if(rotOf(it))return rotNo(it,startNo(it)+list.length);
   if(!list.length)return startNo(it);
   const L=list[list.length-1];
   return (cycleOf(it)&&it.payAt!=='first'&&L.paid&&L.pay)?1:L.no+1;
@@ -230,7 +238,9 @@ function info(it){
   const nextNo=noIfAdded(it,'9999-12-31');
   let nextPay=null;
   if(cycleOf(it))for(let n=nextNo;n<=nextNo+cycleOf(it);n++)if(isPayNo(it,n)){nextPay=n;break;}
-  return{list,last,nextNo,count:list.length,unpaid,nextPay,remain:nextPay?nextPay-nextNo+1:null,
+  const remain=nextPay?nextPay-nextNo+1:null;
+  if(nextPay&&rotOf(it))nextPay=rotNo(it,nextPay);
+  return{list,last,nextNo,count:list.length,unpaid,nextPay,remain,
     lastDate:list.length?list[list.length-1].date:null};
 }
 
@@ -305,7 +315,7 @@ function renderList(){
     }
     return `<div class="card">
       <div class="bar" style="background:${it.color}"></div>
-      <div class="top"><div class="nm">${esc(it.name)}</div><div class="meta">${f.count?`${f.last}회차까지 · 최근 ${fmt(f.lastDate)}`:'아직 기록 없음'}</div></div>
+      <div class="top"><div class="nm">${esc(it.name)}</div><div class="meta">${f.count?`${f.last}회차까지${rotOf(it)?` · 총 ${f.count}회`:''} · 최근 ${fmt(f.lastDate)}`:'아직 기록 없음'}</div></div>
       ${st?`<div class="st ${cls}">${esc(st)}</div>`:''}
       <div class="acts">
         <button class="btn soft sm" data-a="add" data-id="${it.id}">+ 오늘 ${noIfAdded(it,todayStr())}회</button>
@@ -405,7 +415,7 @@ function drawDay(){
 /* ===== 수업 등록/설정 ===== */
 function openItem(id){
   const ex=id?item(id):null;
-  const f=ex?{...ex}:{name:'',color:COLORS[db.items.length%COLORS.length],start:1,cycle:'',payAt:'last'};
+  const f=ex?{...ex}:{name:'',color:COLORS[db.items.length%COLORS.length],start:1,cycle:'',payAt:'last',rotate:false};
   drawItem(f,ex);openSheet();
 }
 function drawItem(f,ex){
@@ -425,6 +435,12 @@ function drawItem(f,ex){
       <button data-v="last" class="${f.payAt!=='first'?'on':''}">주기 마지막 회차<br><small>8·16·24회</small></button>
       <button data-v="first" class="${f.payAt==='first'?'on':''}">주기 첫 회차<br><small>1·9·17회</small></button>
     </div>
+    <div class="lbl">회차 세는 방식</div>
+    <div class="seg" id="segRot">
+      <button data-v="0" class="${!f.rotate?'on':''}">계속 이어서<br><small>…8·9·10회</small></button>
+      <button data-v="1" class="${f.rotate?'on':''}">주기마다 1회로<br><small>…8·1·2회</small></button>
+    </div>
+    <div class="hint">‘주기마다 1회로’를 고르면 수업료 주기(예: 8회)가 끝난 다음 수업부터 1회로 다시 셉니다. 수업료 냄 체크와 상관없이 돌아가요. (수업료 주기를 입력해야 적용돼요)</div>
     <div class="btns">
       ${ex?'<button class="btn danger" id="fDel" style="flex:.5">삭제</button>':''}
       <button class="btn" id="fSave">저장</button>
@@ -437,11 +453,12 @@ function drawItem(f,ex){
   sh.querySelector('#cls').onclick=closeSheet;
   sh.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{grab();f.color=b.dataset.c;drawItem(f,ex);});
   sh.querySelectorAll('#segPay button').forEach(b=>b.onclick=()=>{grab();f.payAt=b.dataset.v;drawItem(f,ex);});
+  sh.querySelectorAll('#segRot button').forEach(b=>b.onclick=()=>{grab();f.rotate=b.dataset.v==='1';drawItem(f,ex);});
   sh.querySelector('#fSave').onclick=()=>{
     grab();
     const name=f.name.trim();
     if(!name){toast('수업 이름을 입력하세요');return;}
-    const data={name,color:f.color,start:startNo(f),cycle:cycleOf(f),payAt:f.payAt==='first'?'first':'last'};
+    const data={name,color:f.color,start:startNo(f),cycle:cycleOf(f),payAt:f.payAt==='first'?'first':'last',rotate:!!f.rotate};
     if(ex)Object.assign(ex,data);else db.items.push({id:uid(),...data});
     save();render();
     closeSheet();toast(ex?'저장했어요':`${name} 등록됨 · 달력 날짜를 눌러 추가하세요`);
