@@ -119,6 +119,10 @@ header h1 span{color:var(--sub);font-weight:500}
 .addbtn{min-height:58px;border-radius:14px;color:var(--c);background:color-mix(in srgb,var(--c) 12%,#fff);box-shadow:none;font-weight:700;font-size:15px;padding:9px 12px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:2px;position:relative;transition:box-shadow .15s}
 .addbtn:active{box-shadow:inset 0 0 0 1.5px var(--c)}
 .addbtn small{font-weight:500;font-size:12px;color:var(--c);opacity:.75}
+.addwrap{position:relative;display:flex}
+.addwrap .addbtn{flex:1;padding-right:40px}
+.idel{position:absolute;top:50%;right:7px;transform:translateY(-50%);height:28px;padding:0 9px;border-radius:9px;background:#fff;color:var(--red);font-size:12px;font-weight:600;box-shadow:inset 0 0 0 1px #f5c2c4}
+.idel:active{background:var(--red-soft)}
 .btns{display:flex;gap:8px;margin-top:20px}
 .btns .btn{flex:1;height:48px}
 .divider{height:1px;background:var(--line);margin:16px 0 4px}
@@ -388,7 +392,7 @@ function drawDay(){
   }else{
     add=`<div class="lbl">눌러서 수업 추가</div><div class="addgrid">${shown().map(it=>{
       const no=noIfAdded(it,d);
-      return `<button class="addbtn" data-add="${it.id}" style="--c:${it.color}"><span style="display:flex;align-items:center;gap:7px"><i style="width:8px;height:8px;border-radius:50%;background:${it.color};flex:none"></i>${esc(it.name)}</span><small>${no}회${isPayNo(it,no)?' · 수업료 내는 날':''}</small></button>`;
+      return `<div class="addwrap"><button class="addbtn" data-add="${it.id}" style="--c:${it.color}"><span style="display:flex;align-items:center;gap:7px"><i style="width:8px;height:8px;border-radius:50%;background:${it.color};flex:none"></i>${esc(it.name)}</span><small>${no}회${isPayNo(it,no)?' · 수업료 내는 날':''}</small></button><button class="idel" data-idel="${it.id}" aria-label="${esc(it.name)} 수업 삭제">삭제</button></div>`;
     }).join('')}</div>`;
     if(!shown().some(x=>x.id===memoIid))memoIid=shown()[0].id;
     add+=`<div class="lbl">메모 추가 <small>(회차에 포함되지 않아요)</small></div>
@@ -400,6 +404,11 @@ function drawDay(){
     ${ents?'<div class="divider"></div>':''}${add}`;
   sh.querySelector('#cls').onclick=closeSheet;
   sh.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{let once=true;addWithToast(b.dataset.add,d,()=>{if(once){once=false;closeSheet();}});});
+  sh.querySelectorAll('[data-idel]').forEach(b=>b.onclick=async e=>{
+    e.stopPropagation();
+    const it=item(b.dataset.idel);if(!it)return;
+    if(await deleteItem(it))drawDay();
+  });
   sh.querySelectorAll('[data-paid]').forEach(b=>b.onclick=()=>{
     const s=db.sessions.find(x=>x.id===b.dataset.paid);if(!s)return;
     s.paid=!s.paid;save();render();drawDay();
@@ -483,15 +492,19 @@ function drawItem(f,ex){
     closeSheet();toast(ex?'저장했어요':`${name} 등록됨 · 달력 날짜를 눌러 추가하세요`);
   };
   const del=sh.querySelector('#fDel');
-  if(del)del.onclick=async()=>{
-    const n=db.sessions.filter(s=>s.iid===ex.id).length;
-    const mn=db.memos.filter(m=>m.iid===ex.id).length;
-    if(!await ask(`${ex.name}을(를) 삭제할까요?${n?`\n기록 ${n}개도 함께 삭제됩니다.`:''}${mn?`\n메모 ${mn}개도 함께 삭제됩니다.`:''}`,'삭제'))return;
-    db.items=db.items.filter(x=>x.id!==ex.id);
-    db.sessions=db.sessions.filter(s=>s.iid!==ex.id);
-    db.memos=db.memos.filter(m=>m.iid!==ex.id);
-    save();render();closeSheet();toast('삭제했어요');
-  };
+  if(del)del.onclick=async()=>{if(await deleteItem(ex))closeSheet();};
+}
+/* 수업 삭제 (확인창 → 기록·메모까지 함께 삭제) */
+async function deleteItem(ex){
+  const n=db.sessions.filter(s=>s.iid===ex.id).length;
+  const mn=db.memos.filter(m=>m.iid===ex.id).length;
+  if(!await ask(`정말 ‘${ex.name}’ 수업을 삭제할까요?${n?`\n기록 ${n}개도 함께 삭제됩니다.`:''}${mn?`\n메모 ${mn}개도 함께 삭제됩니다.`:''}\n삭제하면 되돌릴 수 없어요.`,'삭제'))return false;
+  db.items=db.items.filter(x=>x.id!==ex.id);
+  db.sessions=db.sessions.filter(s=>s.iid!==ex.id);
+  db.memos=db.memos.filter(m=>m.iid!==ex.id);
+  if(filt===ex.id)filt=null;
+  save();render();toast('삭제했어요');
+  return true;
 }
 
 /* ===== 시트/확인창/토스트 ===== */
