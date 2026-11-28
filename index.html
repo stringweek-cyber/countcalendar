@@ -521,7 +521,8 @@ async function deleteItem(ex){
   const n=db.sessions.filter(s=>s.iid===ex.id).length;
   const mn=db.memos.filter(m=>m.iid===ex.id).length;
   const what=n||mn?`\n기록 ${n}개${mn?`·메모 ${mn}개`:''}도 함께 삭제돼요.`:'';
-  if(!await ask(`‘${ex.name}’를 삭제할까요?${what}\n‘삭제한 수업’에서 복구할 수 있어요.`,'삭제'))return false;
+  const c=ex.name.charCodeAt(ex.name.length-1),obj=c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28?'을':'를';
+  if(!await ask(`‘${ex.name}’${obj} 삭제할까요?${what}\n‘삭제한 수업’에서 복구할 수 있어요.`,'삭제'))return false;
   const t={id:uid(),deletedAt:Date.now(),item:{...ex},
     sessions:db.sessions.filter(s=>s.iid===ex.id),memos:db.memos.filter(m=>m.iid===ex.id)};
   db.trash.unshift(t);
