@@ -520,8 +520,8 @@ function drawItem(f,ex){
 async function deleteItem(ex){
   const n=db.sessions.filter(s=>s.iid===ex.id).length;
   const mn=db.memos.filter(m=>m.iid===ex.id).length;
-  const what=n||mn?`기존에 입력된 기록 ${n}개${mn?`와 메모 ${mn}개`:''}가 모두 삭제됩니다.`:'아직 입력된 기록은 없어요.';
-  if(!await ask(`‘${ex.name}’ 수업을 삭제하면\n${what}\n그렇게 할까요?\n\n삭제한 내용은 맨 아래 ‘삭제한 수업’에서\n다시 보거나 복구할 수 있어요.`,'삭제'))return false;
+  const what=n||mn?`\n기록 ${n}개${mn?`·메모 ${mn}개`:''}도 함께 삭제돼요.`:'';
+  if(!await ask(`‘${ex.name}’를 삭제할까요?${what}\n‘삭제한 수업’에서 복구할 수 있어요.`,'삭제'))return false;
   const t={id:uid(),deletedAt:Date.now(),item:{...ex},
     sessions:db.sessions.filter(s=>s.iid===ex.id),memos:db.memos.filter(m=>m.iid===ex.id)};
   db.trash.unshift(t);
