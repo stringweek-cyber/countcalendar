@@ -82,6 +82,18 @@ header h1 span{color:var(--sub);font-weight:500}
 .empty{text-align:center;color:var(--sub);font-size:13.5px;padding:30px 12px;background:var(--card);border-radius:16px;line-height:1.75;box-shadow:var(--shadow)}
 .foot{display:flex;gap:6px;justify-content:center;margin-top:32px;flex-wrap:wrap}
 .foot .btn.ghost{background:transparent;box-shadow:none;color:var(--sub);font-weight:500}
+.tr{background:var(--soft);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.tr .top{display:flex;align-items:center;gap:8px}
+.tr .nm{font-weight:700;font-size:15px;flex:1;min-width:0}
+.tr .meta{font-size:12px;color:var(--sub);margin-top:4px}
+.tr details{margin-top:8px}
+.tr summary{font-size:13px;font-weight:600;cursor:pointer;color:var(--ink)}
+.tr ul{list-style:none;margin-top:6px;max-height:240px;overflow:auto;background:#fff;border-radius:10px;padding:4px 10px}
+.tr li{font-size:13px;padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:8px;font-variant-numeric:tabular-nums}
+.tr li:last-child{border-bottom:0}
+.tr li .d{color:var(--sub);flex:none;width:70px}
+.tr li .ok{color:var(--green)}.tr li .no{color:var(--red)}
+.tr .acts{display:flex;gap:6px;margin-top:10px}
 .foot .note{width:100%;text-align:center;font-size:11.5px;color:var(--sub);margin-top:2px}
 
 .ov{position:fixed;inset:0;background:rgba(20,20,24,.32);display:none;align-items:flex-end;justify-content:center;z-index:50;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
@@ -163,6 +175,7 @@ header h1 span{color:var(--sub);font-weight:500}
   <div class="foot">
     <button class="btn ghost sm" id="exportBtn">백업 내보내기</button>
     <button class="btn ghost sm" id="importBtn">백업 불러오기</button>
+    <button class="btn ghost sm" id="trashBtn">삭제한 수업</button>
     <input type="file" id="fileIn" accept=".json,application/json" hidden>
     <div class="note">기록은 이 기기·이 브라우저에만 저장됩니다. 기기를 바꿀 땐 백업 파일을 이용하세요.</div>
   </div>
@@ -187,9 +200,9 @@ const shown=()=>{if(filt&&!item(filt))filt=null;return db.items.filter(it=>!filt
 function load(){
   try{
     const d=JSON.parse(localStorage.getItem(KEY));
-    if(d&&Array.isArray(d.items))return{items:d.items,sessions:d.sessions||[],memos:d.memos||[]};
+    if(d&&Array.isArray(d.items))return{items:d.items,sessions:d.sessions||[],memos:d.memos||[],trash:Array.isArray(d.trash)?d.trash:[]};
   }catch(e){}
-  return{items:[],sessions:[],memos:[]};
+  return{items:[],sessions:[],memos:[],trash:[]};
 }
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify(db));}
@@ -207,7 +220,7 @@ const fmtLong=s=>{const d=parse(s);return `${d.getMonth()+1}월 ${d.getDate()}�
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const item=id=>db.items.find(x=>x.id===id);
 const byDate=(a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.at||0)-(b.at||0);
-const sessOf=id=>db.sessions.filter(s=>s.iid===id).sort(byDate);
+const sessOf=(id,src=db.sessions)=>src.filter(s=>s.iid===id).sort(byDate);
 const startNo=it=>Math.max(1,parseInt(it.start)||1);
 const cycleOf=it=>Math.max(0,parseInt(it.cycle)||0);
 /* 메모 (회차 계산과 무관) */
@@ -222,14 +235,14 @@ function isPayNo(it,n){
 const rotOf=it=>!!it.rotate&&cycleOf(it)>0;
 const rotNo=(it,raw)=>((raw-1)%cycleOf(it))+1;   // 누적 회차 → 주기 안 회차(1~주기)
 /* 회차 번호를 붙인 기록 목록 — 수업료를 내면(냄 ✓) 다시 1회부터 */
-function numbered(it){
+function numbered(it,src){
   const c=cycleOf(it),first=it.payAt==='first';
   if(rotOf(it)){   // 로테이션: 납부 여부와 상관없이 주기마다 1회로
     let raw=startNo(it)-1;
-    return sessOf(it.id).map(s=>{raw++;const no=rotNo(it,raw);return{...s,no,raw,pay:isPayNo(it,no)};});
+    return sessOf(it.id,src).map(s=>{raw++;const no=rotNo(it,raw);return{...s,no,raw,pay:isPayNo(it,no)};});
   }
   let n=startNo(it)-1;
-  return sessOf(it.id).map(s=>{
+  return sessOf(it.id,src).map(s=>{
     if(c&&first&&s.paid&&isPayNo(it,n+1))n=0;   // 첫 회차 방식: 낸 날이 1회
     n++;
     const o={...s,no:n,pay:isPayNo(it,n)};
@@ -259,7 +272,8 @@ function info(it){
 }
 
 /* ===== 렌더 ===== */
-function render(){renderFilter();renderAlerts();renderCal();renderList();}
+function render(){renderFilter();renderAlerts();renderCal();renderList();
+  document.getElementById('trashBtn').textContent=`삭제한 수업${db.trash.length?` (${db.trash.length})`:''}`;}
 
 function renderFilter(){
   const el=document.getElementById('filter');
@@ -441,7 +455,7 @@ function drawDay(){
 }
 
 /* ===== 수업 등록/설정 ===== */
-function openItem(id){
+function openItem(id){curDay=null;
   const ex=id?item(id):null;
   const f=ex?{...ex}:{name:'',color:COLORS[db.items.length%COLORS.length],start:1,cycle:'',payAt:'last',rotate:false};
   drawItem(f,ex);openSheet();
@@ -498,13 +512,56 @@ function drawItem(f,ex){
 async function deleteItem(ex){
   const n=db.sessions.filter(s=>s.iid===ex.id).length;
   const mn=db.memos.filter(m=>m.iid===ex.id).length;
-  if(!await ask(`정말 ‘${ex.name}’ 수업을 삭제할까요?${n?`\n기록 ${n}개도 함께 삭제됩니다.`:''}${mn?`\n메모 ${mn}개도 함께 삭제됩니다.`:''}\n삭제하면 되돌릴 수 없어요.`,'삭제'))return false;
+  const what=n||mn?`기존에 입력된 기록 ${n}개${mn?`와 메모 ${mn}개`:''}가 모두 삭제됩니다.`:'아직 입력된 기록은 없어요.';
+  if(!await ask(`‘${ex.name}’ 수업을 삭제하면\n${what}\n그렇게 할까요?\n\n삭제한 내용은 맨 아래 ‘삭제한 수업’에서\n다시 보거나 복구할 수 있어요.`,'삭제'))return false;
+  const t={id:uid(),deletedAt:Date.now(),item:{...ex},
+    sessions:db.sessions.filter(s=>s.iid===ex.id),memos:db.memos.filter(m=>m.iid===ex.id)};
+  db.trash.unshift(t);
   db.items=db.items.filter(x=>x.id!==ex.id);
   db.sessions=db.sessions.filter(s=>s.iid!==ex.id);
   db.memos=db.memos.filter(m=>m.iid!==ex.id);
   if(filt===ex.id)filt=null;
-  save();render();toast('삭제했어요');
+  save();render();
+  toast('삭제했어요 · ‘삭제한 수업’에 보관됨',()=>{restoreTrash(t.id);if(ov.classList.contains('show')&&curDay)drawDay();});
   return true;
+}
+/* 삭제한 수업 복구 */
+function restoreTrash(tid){
+  const t=db.trash.find(x=>x.id===tid);if(!t)return false;
+  const it={...t.item};
+  if(item(it.id))it.id=uid();
+  db.items.push(it);
+  t.sessions.forEach(s=>db.sessions.push({...s,iid:it.id}));
+  t.memos.forEach(m=>db.memos.push({...m,iid:it.id}));
+  db.trash=db.trash.filter(x=>x.id!==tid);
+  save();render();toast(`${it.name} 복구했어요`);
+  return true;
+}
+/* 삭제한 수업 보기 */
+function openTrash(){curDay=null;drawTrash();openSheet();}
+function drawTrash(){
+  const sh=document.getElementById('sheet');
+  const body=db.trash.length?db.trash.map(t=>{
+    const it=t.item,dd=new Date(t.deletedAt);
+    const list=numbered(it,t.sessions);
+    const rows=[...list.map(s=>({date:s.date,at:s.at||0,h:`<span class="d">${fmt(s.date)}</span><span>${s.no}회${s.pay?(s.paid?' · <span class="ok">수업료 냄</span>':' · <span class="no">수업료 안 냄</span>'):''}</span>`})),
+      ...t.memos.map(m=>({date:m.date,at:m.at||0,h:`<span class="d">${fmt(m.date)}</span><span style="color:${it.color}">메모: ${esc(m.text)}</span>`}))]
+      .sort(byDate);
+    const range=list.length?` · ${fmt(list[0].date)} ~ ${fmt(list[list.length-1].date)}`:'';
+    return `<div class="tr"><div class="top"><span class="dot" style="width:8px;height:8px;border-radius:50%;background:${it.color};flex:none"></span><div class="nm">${esc(it.name)}</div></div>
+      <div class="meta">${dd.getFullYear()}.${dd.getMonth()+1}.${dd.getDate()} 삭제 · 기록 ${list.length}개${t.memos.length?` · 메모 ${t.memos.length}개`:''}${range}</div>
+      ${rows.length?`<details><summary>삭제된 기록 보기</summary><ul>${rows.map(r=>`<li>${r.h}</li>`).join('')}</ul></details>`:''}
+      <div class="acts"><button class="btn sm" data-rs="${t.id}">복구</button><button class="btn danger sm" data-rm="${t.id}">완전 삭제</button></div></div>`;
+  }).join(''):'<div class="hint" style="margin:0">삭제한 수업이 없어요.</div>';
+  sh.innerHTML=`<h3>삭제한 수업<button id="cls">×</button></h3>
+    <div class="hint" style="margin:0 0 12px">삭제한 수업과 그 기록이 여기에 보관돼요. ‘복구’를 누르면 달력에 다시 나타나요.</div>${body}`;
+  sh.querySelector('#cls').onclick=closeSheet;
+  sh.querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>{restoreTrash(b.dataset.rs);drawTrash();});
+  sh.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{
+    const t=db.trash.find(x=>x.id===b.dataset.rm);if(!t)return;
+    if(!await ask(`‘${t.item.name}’을(를) 완전히 삭제할까요?\n이 기록은 다시 볼 수도, 복구할 수도 없어요.`,'삭제'))return;
+    db.trash=db.trash.filter(x=>x.id!==t.id);save();render();drawTrash();toast('완전히 삭제했어요');
+  });
 }
 
 /* ===== 시트/확인창/토스트 ===== */
@@ -552,7 +609,7 @@ document.getElementById('fileIn').onchange=async e=>{
     const d=JSON.parse(text);
     if(!d||!Array.isArray(d.items))throw 0;
     if(!await ask(`백업을 불러오면 현재 기록이 모두 바뀝니다.\n(수업 ${d.items.length}개, 기록 ${(d.sessions||[]).length}개${(d.memos||[]).length?`, 메모 ${d.memos.length}개`:''})`,'불러오기'))return;
-    db={items:d.items,sessions:d.sessions||[],memos:d.memos||[]};
+    db={items:d.items,sessions:d.sessions||[],memos:d.memos||[],trash:Array.isArray(d.trash)?d.trash:[]};
     save();render();toast('백업을 불러왔어요');
   }catch(err){toast('올바른 백업 파일이 아니에요');}
 };
@@ -562,6 +619,7 @@ document.getElementById('prev').onclick=()=>{view.m--;if(view.m<0){view.m=11;vie
 document.getElementById('next').onclick=()=>{view.m++;if(view.m>11){view.m=0;view.y++;}renderCal();};
 document.getElementById('todayBtn').onclick=()=>{const t=new Date();view={y:t.getFullYear(),m:t.getMonth()};renderCal();};
 document.getElementById('addItem').onclick=()=>openItem(null);
+document.getElementById('trashBtn').onclick=openTrash;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});
 
