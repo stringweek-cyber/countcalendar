@@ -70,15 +70,13 @@ header h1 span{color:var(--sub);font-weight:500}
 .btn.danger{background:var(--red-soft);color:var(--red)}
 .btn.sm{height:32px;padding:0 12px;font-size:13px;border-radius:10px}
 .list{display:flex;flex-direction:column;gap:8px}
-.card{background:var(--card);border-radius:16px;padding:14px 16px 14px 34px;position:relative;box-shadow:var(--shadow)}
-.card .bar{position:absolute;left:16px;top:21px;width:8px;height:8px;border-radius:50%}
-.card .top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-.card .nm{font-size:15.5px;font-weight:700}
-.card .meta{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
-.card .st{margin-top:8px;font-size:13px;font-weight:500;color:var(--sub)}
+.card{background:var(--card);border-radius:16px;padding:10px 10px 10px 16px;box-shadow:var(--shadow);display:flex;align-items:center;gap:10px}
+.card .bar{width:8px;height:8px;border-radius:50%;flex:none}
+.card .nm{font-size:15.5px;font-weight:700;flex:none;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .st{flex:1;min-width:0;font-size:13px;font-weight:500;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .st.red{color:var(--red);font-weight:600}
 .card .st.orange{color:var(--orange);font-weight:600}
-.card .acts{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.card .acts{display:flex;gap:6px;flex:none;margin-left:auto}
 .empty{text-align:center;color:var(--sub);font-size:13.5px;padding:30px 12px;background:var(--card);border-radius:16px;line-height:1.75;box-shadow:var(--shadow)}
 .foot{display:flex;gap:6px;justify-content:center;margin-top:32px;flex-wrap:wrap}
 .foot .btn.ghost{background:transparent;box-shadow:none;color:var(--sub);font-weight:500}
@@ -354,8 +352,8 @@ function renderList(){
     }
     return `<div class="card">
       <div class="bar" style="background:${it.color}"></div>
-      <div class="top"><div class="nm">${esc(it.name)}</div></div>
-      ${st?`<div class="st ${cls}">${esc(st)}</div>`:''}
+      <div class="nm">${esc(it.name)}</div>
+      <div class="st ${cls}">${esc(st)}</div>
       <div class="acts">
         <button class="btn soft sm" data-a="add" data-id="${it.id}">+ 오늘 ${noIfAdded(it,todayStr())}회</button>
         <button class="btn ghost sm" data-a="edit" data-id="${it.id}">설정</button>
