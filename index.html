@@ -344,7 +344,7 @@ function renderList(){
     const f=info(it);
     let st='',cls='';
     if(f.unpaid.length){
-      cls='red';st=`수업료 내야 함: ${f.unpaid.map(s=>`${s.no}회차(${fmt(s.date)})`).join(', ')}`;
+      cls='red';st='수업료 미납';
     }else if(f.nextPay){
       const when=it.payAt==='first'?'수업 때':'수업 날';
       if(f.remain===1){cls='orange';st=`다음 수업(${f.nextPay}회차) ${when} 수업료`;}
