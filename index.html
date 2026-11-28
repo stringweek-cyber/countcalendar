@@ -467,7 +467,7 @@ function drawItem(f,ex){
   const C=cycleOf(f)||8;
   sh.innerHTML=`<h3>${ex?'수업 설정':'수업 등록'}<button id="cls">×</button></h3>
     <div class="lbl">수업 이름</div>
-    <input class="inp" id="fName" value="${esc(f.name)}" placeholder="예: 수학과외, 영어과외, 상담" maxlength="20">
+    <input class="inp" id="fName" value="${esc(f.name)}" placeholder="예: 수학과외, 영어과외, 운동" maxlength="20">
     <div class="lbl">색상</div>
     <div class="chips">${COLORS.map(c=>`<button class="sw${c===f.color?' on':''}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>
     <div class="row">
