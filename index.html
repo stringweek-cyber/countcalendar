@@ -347,7 +347,7 @@ function renderList(){
       cls='red';st='수업료 미납';
     }else if(f.nextPay){
       const when=it.payAt==='first'?'수업 때':'수업 날';
-      if(f.remain===1){cls='orange';st=`다음 수업(${f.nextPay}회차) ${when} 수업료`;}
+      if(f.remain===1){cls='orange';st='수업료 1회 남음';}
       else st=`수업료 ${f.remain}회 남음`;
     }
     return `<div class="card">
