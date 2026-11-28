@@ -459,7 +459,7 @@ function drawDay(){
 /* ===== 수업 등록/설정 ===== */
 function openItem(id){curDay=null;
   const ex=id?item(id):null;
-  const f=ex?{...ex}:{name:'',color:COLORS[db.items.length%COLORS.length],start:1,cycle:'',payAt:'last',rotate:false};
+  const f=ex?{...ex}:{name:'',color:COLORS[db.items.length%COLORS.length],start:1,cycle:8,payAt:'last',rotate:false};
   drawItem(f,ex);openSheet();
 }
 function drawItem(f,ex){
@@ -474,7 +474,7 @@ function drawItem(f,ex){
       <div><div class="lbl">시작 회차</div><input class="inp" id="fStart" type="number" inputmode="numeric" min="1" value="${esc(f.start)}" placeholder="1"></div>
       <div><div class="lbl">수업료 주기</div><input class="inp" id="fCycle" type="number" inputmode="numeric" min="0" value="${esc(f.cycle)}" placeholder="없음"></div>
     </div>
-    <div id="cycOpts" style="${cycleOf(f)?'':'display:none'}">
+    <div id="cycOpts">
       <div class="lbl">수업료 내는 날</div>
       <div class="seg" id="segPay">
         <button data-v="last" class="${f.payAt!=='first'?'on':''}">마지막 회<br><small class="eg">${C}회째</small></button>
@@ -497,7 +497,6 @@ function drawItem(f,ex){
   };
   sh.querySelector('#fCycle').oninput=e=>{
     const c=Math.max(0,parseInt(e.target.value)||0),k=c||8;
-    sh.querySelector('#cycOpts').style.display=c?'':'none';
     const eg=sh.querySelectorAll('.eg');
     eg[0].textContent=`${k}회째`;eg[1].textContent=`${k} → ${k+1}`;eg[2].textContent=`${k} → 1`;
   };
