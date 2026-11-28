@@ -354,7 +354,7 @@ function renderList(){
     }
     return `<div class="card">
       <div class="bar" style="background:${it.color}"></div>
-      <div class="top"><div class="nm">${esc(it.name)}</div><div class="meta">${f.count?`${f.last}회 완료${rotOf(it)?` · 총 ${f.count}회`:''}`:'아직 기록 없음'}</div></div>
+      <div class="top"><div class="nm">${esc(it.name)}</div></div>
       ${st?`<div class="st ${cls}">${esc(st)}</div>`:''}
       <div class="acts">
         <button class="btn soft sm" data-a="add" data-id="${it.id}">+ 오늘 ${noIfAdded(it,todayStr())}회</button>
