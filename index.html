@@ -462,27 +462,28 @@ function openItem(id){curDay=null;
 }
 function drawItem(f,ex){
   const sh=document.getElementById('sheet');
+  const C=cycleOf(f)||8;
   sh.innerHTML=`<h3>${ex?'수업 설정':'수업 등록'}<button id="cls">×</button></h3>
     <div class="lbl">수업 이름</div>
     <input class="inp" id="fName" value="${esc(f.name)}" placeholder="예: 수학과외, 영어과외, 상담" maxlength="20">
     <div class="lbl">색상</div>
     <div class="chips">${COLORS.map(c=>`<button class="sw${c===f.color?' on':''}" data-c="${c}" style="background:${c}"></button>`).join('')}</div>
     <div class="row">
-      <div><div class="lbl">시작 회차</div><input class="inp" id="fStart" type="number" inputmode="numeric" min="1" value="${esc(f.start)}"></div>
-      <div><div class="lbl">수업료 주기 <small>(회)</small></div><input class="inp" id="fCycle" type="number" inputmode="numeric" min="0" value="${esc(f.cycle)}" placeholder="안 씀"></div>
+      <div><div class="lbl">시작 회차</div><input class="inp" id="fStart" type="number" inputmode="numeric" min="1" value="${esc(f.start)}" placeholder="1"></div>
+      <div><div class="lbl">수업료 주기</div><input class="inp" id="fCycle" type="number" inputmode="numeric" min="0" value="${esc(f.cycle)}" placeholder="없음"></div>
     </div>
-    <div class="hint">시작 회차: 이미 진행한 수업이 있으면 다음 회차 번호를 넣으세요. (처음이면 1)<br>수업료 주기: 예) 1번 내고 8회 수업하면 8. 비워두면 수업료 표시를 하지 않아요.</div>
-    <div class="lbl">수업료 내는 날</div>
-    <div class="seg" id="segPay">
-      <button data-v="last" class="${f.payAt!=='first'?'on':''}">주기 마지막 회차<br><small>8·16·24회</small></button>
-      <button data-v="first" class="${f.payAt==='first'?'on':''}">주기 첫 회차<br><small>1·9·17회</small></button>
+    <div id="cycOpts" style="${cycleOf(f)?'':'display:none'}">
+      <div class="lbl">수업료 내는 날</div>
+      <div class="seg" id="segPay">
+        <button data-v="last" class="${f.payAt!=='first'?'on':''}">마지막 회<br><small class="eg">${C}회째</small></button>
+        <button data-v="first" class="${f.payAt==='first'?'on':''}">첫 회<br><small>1회째</small></button>
+      </div>
+      <div class="lbl">회차 번호</div>
+      <div class="seg" id="segRot">
+        <button data-v="0" class="${!f.rotate?'on':''}">계속 이어서<br><small class="eg">${C} → ${C+1}</small></button>
+        <button data-v="1" class="${f.rotate?'on':''}">다시 1회부터<br><small class="eg">${C} → 1</small></button>
+      </div>
     </div>
-    <div class="lbl">회차 세는 방식</div>
-    <div class="seg" id="segRot">
-      <button data-v="0" class="${!f.rotate?'on':''}">계속 이어서<br><small>…8·9·10회</small></button>
-      <button data-v="1" class="${f.rotate?'on':''}">주기마다 1회로<br><small>…8·1·2회</small></button>
-    </div>
-    <div class="hint">‘주기마다 1회로’를 고르면 수업료 주기(예: 8회)가 끝난 다음 수업부터 1회로 다시 셉니다. 수업료 냄 체크와 상관없이 돌아가요. (수업료 주기를 입력해야 적용돼요)</div>
     <div class="btns">
       ${ex?'<button class="btn danger" id="fDel" style="flex:.5">삭제</button>':''}
       <button class="btn" id="fSave">저장</button>
@@ -491,6 +492,12 @@ function drawItem(f,ex){
     f.name=sh.querySelector('#fName').value;
     f.start=sh.querySelector('#fStart').value;
     f.cycle=sh.querySelector('#fCycle').value;
+  };
+  sh.querySelector('#fCycle').oninput=e=>{
+    const c=Math.max(0,parseInt(e.target.value)||0),k=c||8;
+    sh.querySelector('#cycOpts').style.display=c?'':'none';
+    const eg=sh.querySelectorAll('.eg');
+    eg[0].textContent=`${k}회째`;eg[1].textContent=`${k} → ${k+1}`;eg[2].textContent=`${k} → 1`;
   };
   sh.querySelector('#cls').onclick=closeSheet;
   sh.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{grab();f.color=b.dataset.c;drawItem(f,ex);});
